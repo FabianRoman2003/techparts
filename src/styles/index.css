@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* -------------------------------
+   COLORES BASE
+-------------------------------- */
+:root {
+  --bg: #0b0d12;
+  --panel: #121622;
+  --elev: #151a2b;
+  --text: #e6ecff;
+  --muted: #a7b0c6;
+  --brand: #3b82f6;
+  --brand-2: #19d3da;
+}
+
+/* FONDO GENERAL */
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: Inter, sans-serif;
+}
+
+/* -------------------------------
+   GLASS EFFECT
+-------------------------------- */
+.glass {
+  background: rgba(18, 22, 34, 0.6);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* -------------------------------
+   SOMBRA SUAVE
+-------------------------------- */
+.soft-shadow {
+  box-shadow: 0px 4px 25px rgba(0, 0, 0, 0.35);
+}
+
+/* -------------------------------
+   GLOW AZUL
+-------------------------------- */
+.glow {
+  transition: 0.2s ease-in-out;
+}
+
+.glow:hover {
+  box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+}
+
+/* -------------------------------
+   ANIMACIÓN REVEAL (scroll)
+-------------------------------- */
+.reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.6s ease-out;
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
