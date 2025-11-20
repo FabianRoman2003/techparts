@@ -1,42 +1,56 @@
 // src/components/productcard.jsx
-import { Link } from "react-router-dom";
 import { useCart } from "../context/cartcontext";
+import { useAuth } from "../context/authcontext";
+import { Link } from "react-router-dom";
 
-export default function ProductCard({ id, title, price, image, desc }) {
+export default function ProductCard({
+  id,
+  title,
+  priceUsd,
+  priceBs,
+  image,
+  desc,
+}) {
   const { addToCart } = useCart();
+  const { role } = useAuth();
+
+  const bloqueado = role === "vendedor" || role === "admin";
 
   return (
-    <div className="glass soft-shadow p-4 rounded-2xl w-60 text-center transition-all hover:scale-[1.02]">
-      
-      <img
-        src={image}
-        alt={title}
-        className="rounded-lg mb-3 h-36 w-full object-contain"
-      />
+    <div className="bg-[#121622] border border-[#1f2536] p-4 rounded-2xl w-60 text-center hover:-translate-y-1 hover:shadow-xl transition-all">
 
-      <h3 className="font-semibold">{title}</h3>
+      <Link to={`/producto/${id}`}>
+        <img
+          src={image}
+          alt={title}
+          className="rounded-lg mb-3 h-36 w-full object-contain"
+        />
+        <h3 className="font-semibold">{title}</h3>
+        <p className="text-[#a7b0c6] text-sm">{desc}</p>
+      </Link>
 
-      <p className="text-[#a7b0c6] text-sm">{desc}</p>
+      <div className="mt-2">
+        <p className="text-[#3b82f6] font-bold">Bs {priceBs}</p>
+        <p className="text-xs text-[#a7b0c6]">(${priceUsd} USD)</p>
+      </div>
 
-      <p className="text-[#3b82f6] font-bold mt-2">${price}</p>
-
-      <div className="flex flex-col gap-2 mt-3">
-
-        <Link
-          to={`/producto/${id}`}
-          className="bg-[#151a2b] border border-[#3b82f6] text-[#3b82f6] py-2 rounded-lg text-sm"
-        >
-          Ver detalles
-        </Link>
-
+      {/* ❌ Vendedor/admin NO pueden agregar al carrito */}
+      {!bloqueado && (
         <button
-          onClick={() => addToCart({ id, title, price, image, qty: 1 })}
-          className="bg-[#3b82f6] hover:bg-[#2563eb] text-white py-2 rounded-lg text-sm"
+          onClick={() =>
+            addToCart({
+              id,
+              title,
+              priceUsd,
+              priceBs,
+              image,
+            })
+          }
+          className="mt-3 bg-[#3b82f6] hover:bg-[#2563eb] text-white w-full py-2 rounded-lg text-sm"
         >
           Agregar al carrito
         </button>
-
-      </div>
+      )}
     </div>
   );
 }

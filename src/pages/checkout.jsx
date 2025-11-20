@@ -1,136 +1,227 @@
-import { useCart } from "../context/cartcontext";
 import { useState } from "react";
+import { useCart } from "../context/cartcontext";
+import { useAuth } from "../context/authcontext";
+import { createOrder } from "../lib/orders";
+import { useNavigate } from "react-router-dom";
 
 export default function Checkout() {
-  const { cart, totalPrice, clearCart } = useCart();
+  const { cart, totalBs, totalUsd, clearCart } = useCart();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
   const [form, setForm] = useState({
-    nombre: "",
-    correo: "",
+    entrega: "tienda",
+    pago: "",
     direccion: "",
-    metodoPago: "tarjeta",
+    referencia: "",
+    telefono: "",
   });
-  const [done, setDone] = useState(false);
 
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  };
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  function handleChange(e) {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault();
-    if (!form.nombre || !form.correo || !form.direccion) {
-      alert("Por favor completa todos los campos.");
+
+    if (cart.length === 0) {
+      alert("Tu carrito está vacío.");
       return;
     }
-    setDone(true);
-    clearCart();
-  };
 
-  if (done) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#0b0d12] text-[#e6ecff]">
-        <h2 className="text-3xl font-bold text-[#3b82f6] mb-3">
-          ¡Compra completada! 🎉
-        </h2>
-        <p className="text-[#a7b0c6] mb-6">
-          Gracias por tu compra, {form.nombre}. Te enviamos un correo a{" "}
-          <span className="text-[#19d3da]">{form.correo}</span>.
-        </p>
-        <a
-          href="/"
-          className="bg-[#3b82f6] hover:bg-[#2563eb] text-white px-4 py-2 rounded-lg glow"
-        >
-          Volver al inicio
-        </a>
-      </div>
-    );
+    if (!form.pago) {
+      alert("Selecciona un método de pago.");
+      return;
+    }
+
+    if (form.entrega === "domicilio") {
+      if (!form.direccion.trim()) {
+        alert("Ingresa tu dirección en Cochabamba.");
+        return;
+      }
+      if (!form.telefono.trim()) {
+        alert("Ingresa un teléfono de contacto.");
+        return;
+      }
+    }
+
+    setLoading(true);
+
+    try {
+      const id = await createOrder({
+        user,
+        cart,
+        totalBs,
+        totalUsd,
+        entrega: form.entrega,
+        pago: form.pago,
+        direccion: form.direccion,
+        referencia: form.referencia,
+        telefono: form.telefono,
+      });
+
+      clearCart();
+
+      // 🔥🔥 REDIRECCIÓN AL COMPROBANTE 🔥🔥
+      navigate(`/comprobante/${id}`);
+
+    } catch (err) {
+      console.error("❌ Error creando orden:", err);
+      alert("No se pudo procesar la orden.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0d12] text-[#e6ecff] py-10 px-6 md:px-16">
-      <h2 className="text-2xl font-bold text-[#3b82f6] mb-6 text-center">
-        Finalizar compra
-      </h2>
+    <main className="container py-10 text-[#e6ecff] max-w-3xl space-y-8">
 
-      <div className="max-w-3xl mx-auto bg-[#121622] rounded-2xl shadow-lg p-8">
-        <h3 className="text-lg font-semibold mb-4">Resumen del carrito</h3>
+      <h1 className="text-3xl font-bold text-[#3b82f6] mb-3">Finalizar compra</h1>
+      <p className="text-[#a7b0c6]">Completa los datos para confirmar tu pedido.</p>
 
-        {cart.length === 0 ? (
-          <p className="text-[#a7b0c6] mb-6">Tu carrito está vacío.</p>
-        ) : (
-          <ul className="mb-6 space-y-2">
-            {cart.map((item, i) => (
-              <li
-                key={i}
-                className="flex justify-between border-b border-[#151a2b] pb-2"
-              >
-                <span>
-                  {item.qty} × {item.title}
-                </span>
-                <span className="text-[#3b82f6]">{item.price}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+      {/* DATOS DE ENTREGA */}
+      <section className="bg-[#121622] border border-[#1f2536] p-6 rounded-2xl soft-shadow">
+        <h2 className="text-xl font-semibold mb-4 text-[#19d3da]">Método de entrega</h2>
 
-        <p className="text-right font-bold text-[#19d3da] mb-8">
-          Total a pagar: ${totalPrice}
-        </p>
+        <label className="flex items-start gap-3 mb-3">
+          <input
+            type="radio"
+            name="entrega"
+            value="tienda"
+            checked={form.entrega === "tienda"}
+            onChange={handleChange}
+          />
+          <span>
+            <strong>Recojo en tienda</strong> — Pago en efectivo o QR al recoger.  
+            <br />Garantía oficial de 1 año.
+          </span>
+        </label>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block mb-1 text-sm text-[#a7b0c6]">Nombre</label>
+        <label className="flex items-start gap-3">
+          <input
+            type="radio"
+            name="entrega"
+            value="domicilio"
+            checked={form.entrega === "domicilio"}
+            onChange={handleChange}
+          />
+          <span>
+            <strong>Envío a domicilio (solo Cochabamba)</strong> — Pago en efectivo o QR al recibir.  
+            <br />El cliente puede <strong>probar el producto en su puerta</strong> antes de confirmar la entrega.
+          </span>
+        </label>
+
+        {form.entrega === "domicilio" && (
+          <div className="mt-5 grid gap-4">
             <input
-              type="text"
-              name="nombre"
-              value={form.nombre}
-              onChange={handleChange}
-              className="w-full bg-[#151a2b] text-[#e6ecff] rounded-lg px-3 py-2"
-            />
-          </div>
-
-          <div>
-            <label className="block mb-1 text-sm text-[#a7b0c6]">Correo</label>
-            <input
-              type="email"
-              name="correo"
-              value={form.correo}
-              onChange={handleChange}
-              className="w-full bg-[#151a2b] text-[#e6ecff] rounded-lg px-3 py-2"
-            />
-          </div>
-
-          <div>
-            <label className="block mb-1 text-sm text-[#a7b0c6]">Dirección</label>
-            <textarea
               name="direccion"
+              placeholder="Dirección completa (solo Cochabamba)"
               value={form.direccion}
               onChange={handleChange}
-              className="w-full bg-[#151a2b] text-[#e6ecff] rounded-lg px-3 py-2"
+              className="bg-[#151a2b] px-4 py-2 rounded-lg text-sm"
+            />
+
+            <input
+              name="referencia"
+              placeholder="Punto de referencia (opcional)"
+              value={form.referencia}
+              onChange={handleChange}
+              className="bg-[#151a2b] px-4 py-2 rounded-lg text-sm"
+            />
+
+            <input
+              name="telefono"
+              placeholder="Teléfono de contacto"
+              value={form.telefono}
+              onChange={handleChange}
+              className="bg-[#151a2b] px-4 py-2 rounded-lg text-sm"
             />
           </div>
+        )}
+      </section>
 
-          <div>
-            <label className="block mb-1 text-sm text-[#a7b0c6]">Método de pago</label>
-            <select
-              name="metodoPago"
-              value={form.metodoPago}
-              onChange={handleChange}
-              className="w-full bg-[#151a2b] text-[#e6ecff] rounded-lg px-3 py-2"
-            >
-              <option value="tarjeta">Tarjeta de crédito / débito</option>
-              <option value="paypal">PayPal</option>
-              <option value="transferencia">Transferencia bancaria</option>
-            </select>
+      {/* MÉTODO DE PAGO */}
+      <section className="bg-[#121622] border border-[#1f2536] p-6 rounded-2xl soft-shadow">
+        <h2 className="text-xl font-semibold text-[#19d3da] mb-4">Método de pago</h2>
+
+        {form.entrega === "tienda" && (
+          <>
+            <label className="flex gap-3 mb-2">
+              <input
+                type="radio"
+                name="pago"
+                value="efectivo"
+                checked={form.pago === "efectivo"}
+                onChange={handleChange}
+              />
+              Efectivo en tienda
+            </label>
+            <label className="flex gap-3">
+              <input
+                type="radio"
+                name="pago"
+                value="qr"
+                checked={form.pago === "qr"}
+                onChange={handleChange}
+              />
+              QR en tienda
+            </label>
+          </>
+        )}
+
+        {form.entrega === "domicilio" && (
+          <>
+            <label className="flex gap-3 mb-2">
+              <input
+                type="radio"
+                name="pago"
+                value="efectivo"
+                checked={form.pago === "efectivo"}
+                onChange={handleChange}
+              />
+              Efectivo al recibir
+            </label>
+            <label className="flex gap-3">
+              <input
+                type="radio"
+                name="pago"
+                value="qr"
+                checked={form.pago === "qr"}
+                onChange={handleChange}
+              />
+              QR al recibir (no se cobra antes del envío)
+            </label>
+          </>
+        )}
+      </section>
+
+      {/* RESUMEN */}
+      <section className="bg-[#121622] border border-[#1f2536] p-6 rounded-2xl soft-shadow">
+        <h2 className="text-xl font-semibold mb-4 text-[#19d3da]">Resumen de compra</h2>
+
+        {cart.map((item) => (
+          <div key={item.id} className="flex justify-between py-2 border-b border-[#1f2536]">
+            <span>{item.qty}× {item.title}</span>
+            <span>Bs {item.priceBs * item.qty}</span>
           </div>
+        ))}
 
-          <button
-            type="submit"
-            className="w-full bg-[#3b82f6] hover:bg-[#2563eb] text-white py-2 rounded-lg glow mt-6"
-          >
-            Confirmar compra
-          </button>
-        </form>
-      </div>
-    </div>
+        <div className="flex justify-between mt-4 text-lg font-bold text-[#3b82f6]">
+          <span>Total</span>
+          <span>Bs {totalBs}</span>
+        </div>
+      </section>
+
+      <button
+        onClick={handleSubmit}
+        disabled={loading}
+        className="w-full text-lg py-3 rounded-xl bg-[#3b82f6] hover:bg-[#2563eb] text-white font-semibold glow"
+      >
+        {loading ? "Procesando..." : "Confirmar pedido"}
+      </button>
+    </main>
   );
 }

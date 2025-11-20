@@ -4,14 +4,24 @@ import { useCart } from "../context/cartcontext";
 import { useAuth } from "../context/authcontext";
 import { Link, useLocation } from "react-router-dom";
 
+import {
+  collection,
+  query,
+  where,
+  onSnapshot
+} from "firebase/firestore";
+import { db } from "../lib/firebase";
+
 export default function Header() {
   const { totalItems, isOpen, setIsOpen } = useCart();
   const { user, role, logout } = useAuth();
+
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notificaciones, setNotificaciones] = useState([]);
 
   const location = useLocation();
 
-  // 🔥 Condiciones para ocultar carrito
+  // Ocultar carrito para admin y vendedor
   const hideCart =
     role === "admin" ||
     role === "vendedor" ||
@@ -20,9 +30,22 @@ export default function Header() {
 
   const toggleCart = () => setIsOpen(!isOpen);
 
+  // ================= NOTIFICACIONES EN TIEMPO REAL =================
   useEffect(() => {
-    setMenuOpen(false);
-  }, []);
+    if (!user) return;
+
+    const q = query(
+      collection(db, "notificaciones"),
+      where("usuario_uid", "==", user.uid),
+      where("leido", "==", false)
+    );
+
+    const unsub = onSnapshot(q, (snap) => {
+      setNotificaciones(snap.docs.map((d) => d.data()));
+    });
+
+    return () => unsub();
+  }, [user]);
 
   return (
     <header className="sticky top-0 z-50 bg-[#121622]/70 backdrop-blur-md border-b border-[#151a2b] soft-shadow">
@@ -33,7 +56,7 @@ export default function Header() {
           TechParts
         </Link>
 
-        {/* BUSCADOR */}
+        {/* SEARCH */}
         <input
           type="text"
           placeholder="Buscar GPU, CPU, RAM..."
@@ -47,12 +70,34 @@ export default function Header() {
             Catálogo
           </Link>
 
+          {/* MIS COMPRAS (solo clientes) */}
+          {user && role === "cliente" && (
+            <Link to="/miscompras" className="text-sm hover:text-[#3b82f6]">
+              Mis compras
+            </Link>
+          )}
+
+          {/* CAMPANITA NOTIFICACIONES */}
+          {user && role === "cliente" && (
+            <Link to="/notificaciones" className="relative text-xl text-[#e6ecff]">
+              🔔
+              {notificaciones.length > 0 && (
+                <span className="absolute -top-2 -right-3 bg-[#19d3da] text-black text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">
+                  {notificaciones.length}
+                </span>
+              )}
+            </Link>
+          )}
+
           {role === "admin" && (
-            <Link
-              to="/admin"
-              className="text-sm text-[#19d3da] hover:text-[#3b82f6]"
-            >
+            <Link to="/admin" className="text-sm text-[#19d3da]">
               Panel Admin
+            </Link>
+          )}
+
+          {role === "vendedor" && (
+            <Link to="/vendedor" className="text-sm text-[#19d3da]">
+              Panel Vendedor
             </Link>
           )}
 
@@ -61,10 +106,7 @@ export default function Header() {
               <Link to="/login" className="text-sm hover:text-[#3b82f6]">
                 Iniciar sesión
               </Link>
-              <Link
-                to="/register"
-                className="text-sm text-[#19d3da] hover:text-[#3b82f6]"
-              >
+              <Link to="/register" className="text-sm text-[#19d3da]">
                 Registrarse
               </Link>
             </>
@@ -73,20 +115,21 @@ export default function Header() {
               <span className="text-sm text-[#a7b0c6]">
                 Hola{" "}
                 <span className="text-[#19d3da]">
-                  {role === "admin" ? "Administrador" : user.email}
+                  {role === "admin"
+                    ? "Administrador"
+                    : role === "vendedor"
+                    ? "Vendedor"
+                    : user.email}
                 </span>
               </span>
 
-              <button
-                onClick={logout}
-                className="text-sm hover:text-[#ff6b6b]"
-              >
+              <button onClick={logout} className="text-sm hover:text-[#ff6b6b]">
                 Cerrar sesión
               </button>
             </>
           )}
 
-          {/* 🔥 CARRITO DESKTOP OCULTO */}
+          {/* CARRITO */}
           {!hideCart && (
             <button
               onClick={toggleCart}
@@ -102,7 +145,7 @@ export default function Header() {
           )}
         </nav>
 
-        {/* BOTÓN MENU MOVIL */}
+        {/* MENU MOVIL */}
         <button
           className="md:hidden text-[#e6ecff] text-2xl"
           onClick={() => setMenuOpen(!menuOpen)}
@@ -111,7 +154,6 @@ export default function Header() {
         </button>
       </div>
 
-      {/* MENU MOVIL */}
       {menuOpen && (
         <div className="md:hidden bg-[#0b0d12]/95 p-6 space-y-4">
 
@@ -119,9 +161,21 @@ export default function Header() {
             Catálogo
           </Link>
 
+          {role === "cliente" && (
+            <Link to="/miscompras" onClick={() => setMenuOpen(false)}>
+              Mis compras
+            </Link>
+          )}
+
           {role === "admin" && (
             <Link to="/admin" className="text-[#19d3da]" onClick={() => setMenuOpen(false)}>
               Panel Admin
+            </Link>
+          )}
+
+          {role === "vendedor" && (
+            <Link to="/vendedor" className="text-[#19d3da]" onClick={() => setMenuOpen(false)}>
+              Panel Vendedor
             </Link>
           )}
 
@@ -146,7 +200,7 @@ export default function Header() {
             </button>
           )}
 
-          {/* 🔥 CARRITO MOVIL OCULTO */}
+          {/* Carrito móvil */}
           {!hideCart && (
             <button
               onClick={() => {

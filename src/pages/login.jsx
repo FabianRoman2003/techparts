@@ -1,89 +1,112 @@
+// src/pages/login.jsx
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { useAuth } from "../context/authcontext";
 import { auth } from "../lib/firebase";
-import { getUserRole } from "../lib/auth-roles";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 
 export default function Login() {
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [form, setForm] = useState({ email: "", password: "" });
+  const [form, setForm] = useState({
+    email: "",
+    password: "",
+  });
+
   const [error, setError] = useState("");
 
-  const handleChange = (e) =>
-    setForm({ ...form, [e.target.name]: e.target.value });
+  // Mostrar mensaje si viene de logout ?bye=1
+  const showLogoutMessage =
+    new URLSearchParams(location.search).get("bye") === "1";
 
-  const handleSubmit = async (e) => {
+  // Si ya está logueado → mandar a home
+  if (user) navigate("/");
+
+  function handleChange(e) {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault();
     setError("");
 
     try {
-      const cred = await signInWithEmailAndPassword(
-        auth,
-        form.email,
-        form.password
-      );
-
-      const uid = cred.user.uid;
-      const role = await getUserRole(uid);
-
-      if (role === "admin") navigate("/admin");
-      else if (role === "vendedor") navigate("/vendedor");
-      else navigate("/");
+      await signInWithEmailAndPassword(auth, form.email, form.password);
+      navigate("/");
     } catch (err) {
-      console.error(err);
       setError("Correo o contraseña incorrectos.");
     }
-  };
+  }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#0b0d12] px-4">
-      <div className="bg-[#121622]/70 backdrop-blur-xl rounded-2xl p-8 w-full max-w-sm border border-[#1f2536] shadow-2xl animate-fadeIn">
+    <main className="min-h-screen flex items-center justify-center px-4">
 
-        <h1 className="text-3xl font-bold text-center text-[#3b82f6] mb-6">
+      <div className="w-full max-w-md py-10 text-[#e6ecff] space-y-6">
+
+        <h1 className="text-3xl font-bold text-[#3b82f6] text-center">
           Iniciar sesión
         </h1>
 
-        {error && (
-          <p className="text-[#ff6b6b] bg-[#1a0f0f] border border-[#ff6b6b]/40 p-2 rounded-lg text-sm text-center mb-3">
-            {error}
-          </p>
+        {/* MENSAJE ELEGANTE DE CIERRE DE SESIÓN */}
+        {showLogoutMessage && (
+          <div className="glass soft-shadow border border-[#19d3da]/40 text-[#19d3da] px-4 py-3 rounded-xl text-center text-sm">
+            Sesión cerrada correctamente.
+          </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <div className="glass soft-shadow border border-red-500/40 text-red-300 px-4 py-3 rounded-xl text-sm">
+            {error}
+          </div>
+        )}
 
-          <input
-            name="email"
-            type="email"
-            placeholder="Correo electrónico"
-            className="w-full bg-[#151a2b] text-[#e6ecff] rounded-xl px-4 py-3 border border-transparent hover:border-[#3b82f6]/40 transition-all"
-            onChange={handleChange}
-          />
+        <form
+          onSubmit={handleSubmit}
+          className="glass soft-shadow p-6 rounded-2xl space-y-4"
+        >
+          <div>
+            <label className="text-sm text-[#a7b0c6]">Correo electrónico</label>
+            <input
+              type="email"
+              name="email"
+              value={form.email}
+              onChange={handleChange}
+              className="w-full bg-[#151a2b] mt-1 px-3 py-2 rounded-lg"
+              placeholder="correo@gmail.com"
+            />
+          </div>
 
-          <input
-            name="password"
-            type="password"
-            placeholder="Contraseña"
-            className="w-full bg-[#151a2b] text-[#e6ecff] rounded-xl px-4 py-3 border border-transparent hover:border-[#3b82f6]/40 transition-all"
-            onChange={handleChange}
-          />
+          <div>
+            <label className="text-sm text-[#a7b0c6]">Contraseña</label>
+            <input
+              type="password"
+              name="password"
+              value={form.password}
+              onChange={handleChange}
+              className="w-full bg-[#151a2b] mt-1 px-3 py-2 rounded-lg"
+              placeholder="••••••••"
+            />
+          </div>
 
           <button
             type="submit"
-            className="w-full py-3 bg-[#3b82f6] hover:bg-[#2563eb] rounded-xl text-white font-semibold transition-all shadow-lg"
+            className="w-full py-2 rounded-xl bg-[#3b82f6] hover:bg-[#2563eb] text-white font-semibold"
           >
-            Iniciar sesión
+            Entrar
           </button>
-
         </form>
 
-        <p className="text-sm text-center mt-5 text-[#a7b0c6]">
+        <p className="text-center text-[#a7b0c6]">
           ¿No tienes cuenta?{" "}
           <Link to="/register" className="text-[#19d3da] hover:text-[#3b82f6]">
             Regístrate aquí
           </Link>
         </p>
+
       </div>
-    </div>
+    </main>
   );
 }

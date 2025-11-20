@@ -1,52 +1,189 @@
 // src/App.jsx
-import { Routes, Route, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
+
+// CONTEXT
 import { useAuth } from "./context/authcontext";
 
+// PUBLIC PAGES
 import Home from "./pages/home";
 import Catalogo from "./pages/catalogo";
-import Login from "./pages/login";
-import Register from "./pages/register";
 import Producto from "./pages/producto";
 import Checkout from "./pages/checkout";
+import Login from "./pages/login";
+import Register from "./pages/register";
 
-import Header from "./components/header";
-import CartPanel from "./components/cartpanel";
+// ADMIN
+import AdminDashboard from "./pages/admin/dashboard";
+import AdminOrdenes from "./pages/admin/ordenes";
+import AdminProductos from "./pages/admin/productos";
+import AdminUsuarios from "./pages/admin/usuarios";
 
+// VENDEDOR
+import VendedorDashboard from "./pages/vendedor/dashboard";
+import VendedorOrden from "./pages/vendedor/orden";
+import VendedorProductos from "./pages/vendedor/productos"; // <—— NUEVO
+
+// CLIENTE
+import MisCompras from "./pages/miscompras";
+import Notificaciones from "./pages/notificaciones";
+
+// LAYOUTS
+import Layout from "./components/layout";
+import AdminLayout from "./components/adminlayout";
+import CategoriasAdmin from "./pages/admin/categorias";
+
+// PROTECTION
 import ProtectedRoute from "./components/protectedroute";
-import AdminPanel from "./pages/admin/admin";
+import Comprobante from "./pages/comprobante";
 
 export default function App() {
-  const { role } = useAuth();
-  const location = useLocation();
-
-  // 🔥 Ocultar carrito para admin, vendedor, login y register
-  const hideCart =
-    role === "admin" ||
-    role === "vendedor" ||
-    location.pathname === "/login" ||
-    location.pathname === "/register";
-
   return (
-    <div className="bg-[#0b0d12] text-[#e6ecff] min-h-screen font-sans antialiased">
-
-      <Header />
-
+    <Layout>
       <Routes>
+
+        {/* ========================= PUBLIC ========================= */}
         <Route path="/" element={<Home />} />
         <Route path="/catalogo" element={<Catalogo />} />
         <Route path="/producto/:id" element={<Producto />} />
+
+        <Route
+          path="/checkout"
+          element={
+            <ProtectedRoute allowedRoles={["cliente"]}>
+              <Checkout />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+  path="/admin/categorias"
+  element={
+    <ProtectedRoute allowedRoles={["admin"]}>
+      <AdminLayout>
+        <CategoriasAdmin />
+      </AdminLayout>
+    </ProtectedRoute>
+  }
+/>
+
+
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/checkout" element={<Checkout />} />
 
-        {/* RUTA ADMIN */}
-        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
-          <Route path="/admin" element={<AdminPanel />} />
-        </Route>
+        {/* ========================= ADMIN ROOT ========================= */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <Navigate to="/admin/dashboard" replace />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+  path="/comprobante/:id"
+  element={
+    <ProtectedRoute allowedRoles={["cliente", "admin", "vendedor"]}>
+      <Comprobante />
+    </ProtectedRoute>
+  }
+/>
+
+
+        {/* ========================= ADMIN ========================= */}
+        <Route
+          path="/admin/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminLayout>
+                <AdminDashboard />
+              </AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/ordenes"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminLayout>
+                <AdminOrdenes />
+              </AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/productos"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminLayout>
+                <AdminProductos />
+              </AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/usuarios"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminLayout>
+                <AdminUsuarios />
+              </AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* ========================= VENDEDOR ========================= */}
+        <Route
+          path="/vendedor"
+          element={
+            <ProtectedRoute allowedRoles={["vendedor", "admin"]}>
+              <VendedorDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/vendedor/orden/:id"
+          element={
+            <ProtectedRoute allowedRoles={["vendedor", "admin"]}>
+              <VendedorOrden />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/vendedor/productos"
+          element={
+            <ProtectedRoute allowedRoles={["vendedor", "admin"]}>
+              <VendedorProductos />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* ========================= CLIENTE ========================= */}
+        <Route
+          path="/miscompras"
+          element={
+            <ProtectedRoute allowedRoles={["cliente"]}>
+              <MisCompras />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/notificaciones"
+          element={
+            <ProtectedRoute allowedRoles={["cliente"]}>
+              <Notificaciones />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* ========================= FALLBACK ========================= */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+
       </Routes>
-
-      {/* 🔥 SOLO CLIENTES — nunca admin, nunca vendedor, nunca login/register */}
-      {!hideCart && <CartPanel />}
-    </div>
+    </Layout>
   );
 }

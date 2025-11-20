@@ -1,62 +1,44 @@
-import { createContext, useContext, useEffect, useState } from "react";
+// src/context/cartcontext.jsx
+import { createContext, useContext, useState } from "react";
 
 const CartContext = createContext();
 
-// 🧮 Función segura para convertir precios
-function parsePrice(value) {
-  if (typeof value === "number") return value;
-  if (typeof value === "string") {
-    return parseFloat(value.replace("$", "").trim());
-  }
-  return 0;
-}
-
 export function CartProvider({ children }) {
-  const [cart, setCart] = useState(() => {
-    try {
-      const saved = localStorage.getItem("techparts-cart");
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
+  const [cart, setCart] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
 
-  // Total de items
-  const totalItems = cart.reduce((acc, p) => acc + p.qty, 0);
-
-  // Total de precio (✔ soporta números o strings)
-  const totalPrice = cart
-    .reduce((acc, p) => acc + p.qty * parsePrice(p.price), 0)
-    .toFixed(2);
-
-  // Guardar en localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem("techparts-cart", JSON.stringify(cart));
-    } catch (error) {
-      console.error("Error guardando carrito:", error);
-    }
-  }, [cart]);
-
-  const addToCart = (product) => {
+  function addToCart(product) {
     setCart((prev) => {
-      const exists = prev.find((p) => p.title === product.title);
-      if (exists) {
-        return prev.map((p) =>
-          p.title === product.title ? { ...p, qty: p.qty + 1 } : p
+      const existing = prev.find((item) => item.id === product.id);
+      if (existing) {
+        return prev.map((item) =>
+          item.id === product.id
+            ? { ...item, qty: item.qty + 1 }
+            : item
         );
       }
       return [...prev, { ...product, qty: 1 }];
     });
-  };
+    setIsOpen(true);
+  }
 
-  const removeFromCart = (title) => {
-    setCart((prev) => prev.filter((p) => p.title !== title));
-  };
+  function removeFromCart(id) {
+    setCart((prev) => prev.filter((item) => item.id !== id));
+  }
 
-  const clearCart = () => setCart([]);
+  function clearCart() {
+    setCart([]);
+  }
+
+  const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
+  const totalUsd = cart.reduce(
+    (sum, item) => sum + item.priceUsd * item.qty,
+    0
+  );
+  const totalBs = cart.reduce(
+    (sum, item) => sum + item.priceBs * item.qty,
+    0
+  );
 
   return (
     <CartContext.Provider
@@ -66,7 +48,8 @@ export function CartProvider({ children }) {
         removeFromCart,
         clearCart,
         totalItems,
-        totalPrice,
+        totalUsd,
+        totalBs,
         isOpen,
         setIsOpen,
       }}
@@ -76,4 +59,6 @@ export function CartProvider({ children }) {
   );
 }
 
-export const useCart = () => useContext(CartContext);
+export function useCart() {
+  return useContext(CartContext);
+}
