@@ -3,11 +3,15 @@ import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import ProductCard from "../components/productcard";
+import { useSearchParams } from "react-router-dom"; // ⭐ AGREGADO
 
 const TC = 9.9;
 
 export default function Catalogo() {
   const [productos, setProductos] = useState([]);
+  const [categorias, setCategorias] = useState([]);
+  const [searchParams] = useSearchParams(); // ⭐ AGREGADO
+
   const [filtro, setFiltro] = useState({
     categoria: "todas",
     marca: "",
@@ -18,25 +22,45 @@ export default function Catalogo() {
 
   useEffect(() => {
     async function load() {
+      // CARGAR PRODUCTOS
       const snap = await getDocs(collection(db, "productos"));
       let lista = snap.docs.map((d) => ({
         id: d.id,
         ...d.data(),
       }));
 
-      // Validar campos obligatorios
       lista = lista.filter(
         (p) => p.titulo && p.precioBs && p.precioUsd && p.imagen
       );
 
       setProductos(lista);
+
+      // CARGAR CATEGORÍAS
+      const snapCat = await getDocs(collection(db, "categorias"));
+      const listaCat = snapCat.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
+      }));
+      setCategorias(listaCat);
     }
+
     load();
   }, []);
 
-  // ===== FILTRADO PROFESIONAL =====
+  // ⭐ Nuevo: aplicar categoría desde la URL
+  useEffect(() => {
+    const cat = searchParams.get("cat"); // gpu, cpu, ram, ssd...
+
+    if (cat) {
+      setFiltro((f) => ({
+        ...f,
+        categoria: cat, // filtrar automáticamente
+      }));
+    }
+  }, [searchParams]);
+
+  // FILTRADO
   const filtrados = productos.filter((p) => {
-    // BUSQUEDA GENERAL (titulo, marca)
     if (
       filtro.busqueda &&
       !p.titulo.toLowerCase().includes(filtro.busqueda.toLowerCase()) &&
@@ -44,26 +68,22 @@ export default function Catalogo() {
     )
       return false;
 
-    // CATEGORÍA
     if (filtro.categoria !== "todas" && p.categoria_id !== filtro.categoria)
       return false;
 
-    // MARCA
     if (filtro.marca && p.marca.toLowerCase() !== filtro.marca.toLowerCase())
       return false;
 
-    // PRECIO MÍNIMO
     if (filtro.precioMin && p.precioBs < Number(filtro.precioMin))
       return false;
 
-    // PRECIO MÁXIMO
     if (filtro.precioMax && p.precioBs > Number(filtro.precioMax))
       return false;
 
     return true;
   });
 
-  // ===== LIMPIAR FILTROS =====
+  // LIMPIAR FILTROS
   const resetFiltros = () =>
     setFiltro({
       categoria: "todas",
@@ -84,7 +104,7 @@ export default function Catalogo() {
         </p>
       </header>
 
-      {/* FILTROS PRO */}
+      {/* FILTROS */}
       <section className="bg-[#121622] border border-[#1f2536] rounded-2xl p-6 grid grid-cols-1 md:grid-cols-4 gap-4">
 
         {/* BUSCAR */}
@@ -112,11 +132,12 @@ export default function Catalogo() {
             className="bg-[#151a2b] text-[#e6ecff] rounded-lg px-3 py-2 mt-1"
           >
             <option value="todas">Todas</option>
-            <option value="gpu">Tarjetas gráficas</option>
-            <option value="cpu">Procesadores</option>
-            <option value="ram">Memorias RAM</option>
-            <option value="ssd">SSD</option>
-            <option value="perifericos">Periféricos</option>
+
+            {categorias.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
           </select>
         </div>
 

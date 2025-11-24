@@ -5,9 +5,9 @@ import {
   getDocs,
   doc,
   updateDoc,
-  deleteDoc,
   getDoc,
 } from "firebase/firestore";
+
 import { db } from "../../lib/firebase";
 import { enviarNotificacion } from "../../lib/notificaciones";
 import { Link } from "react-router-dom";
@@ -32,23 +32,23 @@ function buildNotificacionTexto(idCorto, nuevoEstado) {
   switch (nuevoEstado) {
     case "aprobada":
       return {
-        titulo: "✅ Tu pedido fue aprobado",
-        mensaje: `Tu pedido #${idCorto} ha sido aprobado. Estamos preparando tu orden.`,
+        titulo: "✅ Pedido aprobado",
+        mensaje: `Tu pedido #${idCorto} ha sido aprobado y está en preparación.`,
       };
     case "en_camino":
       return {
-        titulo: "🚚 Tu pedido está en camino",
-        mensaje: `Tu pedido #${idCorto} ya salió a reparto.`,
+        titulo: "🚚 Pedido en camino",
+        mensaje: `Tu pedido #${idCorto} ya fue despachado.`,
       };
     case "entregada":
       return {
         titulo: "📦 Pedido entregado",
-        mensaje: `Tu pedido #${idCorto} fue entregado. ¡Gracias por tu compra!`,
+        mensaje: `Tu pedido #${idCorto} fue entregado con éxito.`,
       };
     case "cancelada":
       return {
         titulo: "❌ Pedido cancelado",
-        mensaje: `Tu pedido #${idCorto} fue cancelado. Si fue un error, contáctanos.`,
+        mensaje: `Tu pedido #${idCorto} fue cancelado.`,
       };
     default:
       return null;
@@ -93,13 +93,13 @@ export default function VendedorDashboard() {
       const data = snap.data();
       const idCorto = id.replace("orden_", "");
 
-      // 🛑 Si ya está ENTREGADA, no se toca nunca más
-      if (data.estado === "entregada") {
-        alert("Esta orden ya está marcada como ENTREGADA y no se puede modificar.");
+      // 🛑 Si está ENTREGADA o CANCELADA → bloqueado
+      if (data.estado === "entregada" || data.estado === "cancelada") {
+        alert("Esta orden está cerrada y no puede modificarse.");
         return;
       }
 
-      // 🟥 CANCELADA → restaurar stock + borrar orden
+      // 🔴 CANCELADA → restaurar stock (sin borrar)
       if (nuevoEstado === "cancelada") {
         if (Array.isArray(data.items)) {
           for (const item of data.items) {
@@ -117,8 +117,13 @@ export default function VendedorDashboard() {
           }
         }
 
-        await deleteDoc(refOrden);
-        setOrdenes((prev) => prev.filter((o) => o.id !== id));
+        await updateDoc(refOrden, { estado: "cancelada" });
+
+        setOrdenes((prev) =>
+          prev.map((o) =>
+            o.id === id ? { ...o, estado: "cancelada" } : o
+          )
+        );
 
         if (data.usuario_uid) {
           const textos = buildNotificacionTexto(idCorto, "cancelada");
@@ -136,7 +141,7 @@ export default function VendedorDashboard() {
         return;
       }
 
-      // 🟩 ENTREGADA → estado final, tampoco se toca luego
+      // 🟢 ENTREGADA → estado final
       if (nuevoEstado === "entregada") {
         await updateDoc(refOrden, { estado: "entregada" });
 
@@ -162,7 +167,7 @@ export default function VendedorDashboard() {
         return;
       }
 
-      // 🟦 Cambio normal
+      // 🔵 Cambio normal (pendiente → aprobada → en camino)
       await updateDoc(refOrden, { estado: nuevoEstado });
 
       setOrdenes((prev) =>
@@ -183,6 +188,7 @@ export default function VendedorDashboard() {
           });
         }
       }
+
     } catch (err) {
       console.error("❌ Error vendedor actualizando estado:", err);
       alert("No se pudo actualizar el estado.");
@@ -200,25 +206,26 @@ export default function VendedorDashboard() {
   return (
     <main className="container py-10 text-[#e6ecff] space-y-6">
 
-      {/* HEADER + BOTÓN A PRODUCTOS */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      {/* HEADER */}
+      <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold text-[#19d3da]">
             Panel del Vendedor
           </h1>
           <p className="text-[#a7b0c6]">
-            Gestiona los pedidos y actualiza su estado en tiempo real.
+            Gestiona los pedidos asignados.
           </p>
         </div>
 
         <Link
           to="/vendedor/productos"
-          className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#3b82f6] hover:bg-[#2563eb] text-white text-sm font-semibold soft-shadow"
+          className="px-4 py-2 rounded-lg bg-[#3b82f6] hover:bg-[#2563eb] text-white text-sm font-semibold soft-shadow"
         >
           🛠 Gestionar productos
         </Link>
       </div>
 
+      {/* LISTA */}
       {ordenes.length === 0 ? (
         <p className="text-[#a7b0c6]">No hay órdenes registradas.</p>
       ) : (
@@ -228,7 +235,7 @@ export default function VendedorDashboard() {
               key={o.id}
               className="bg-[#121622] border border-[#151a2b] p-6 rounded-xl soft-shadow"
             >
-              {/* ENCABEZADO */}
+              {/* HEADER */}
               <div className="flex justify-between mb-3">
                 <div>
                   <p className="font-bold text-lg">
@@ -249,49 +256,17 @@ export default function VendedorDashboard() {
                 </div>
               </div>
 
-              {/* ENTREGA / PAGO / ESTADO */}
+              {/* ENTREGA / PAGO */}
               <div className="grid grid-cols-1 md:grid-cols-3 text-sm gap-2 mb-4">
                 <p>Entrega: {o.entrega}</p>
-                <p>
-                  Pago:{" "}
-                  <span className="uppercase">
-                    {o.metodoPago || o.pago}
-                  </span>
-                </p>
+                <p>Pago: <span className="uppercase">{o.metodoPago}</span></p>
                 <p>
                   Estado:{" "}
                   <span className="px-2 py-1 rounded bg-[#151a2b]">
-                    {LABEL_ESTADO[o.estado] || o.estado}
+                    {LABEL_ESTADO[o.estado]}
                   </span>
                 </p>
               </div>
-
-              {/* DIRECCIÓN / REFERENCIA / TELÉFONO */}
-              {o.entrega === "domicilio" ? (
-                <div className="text-sm mb-4 space-y-1">
-                  <p>
-                    <span className="text-[#a7b0c6]">Dirección:</span>{" "}
-                    <span className="text-[#e6ecff]">{o.direccion || "—"}</span>
-                  </p>
-
-                  <p>
-                    <span className="text-[#a7b0c6]">Referencia:</span>{" "}
-                    <span className="text-[#e6ecff]">{o.referencia || "—"}</span>
-                  </p>
-
-                  <p>
-                    <span className="text-[#a7b0c6]">Teléfono:</span>{" "}
-                    <span className="text-[#e6ecff]">{o.telefono || "—"}</span>
-                  </p>
-                </div>
-              ) : (
-                <div className="text-sm mb-4 space-y-1">
-                  <p>
-                    <span className="text-[#a7b0c6]">Entrega:</span>{" "}
-                    Recojo en tienda
-                  </p>
-                </div>
-              )}
 
               {/* ITEMS */}
               <div className="bg-[#151a2b] rounded-xl p-4 mb-4">
@@ -301,25 +276,19 @@ export default function VendedorDashboard() {
                     key={i}
                     className="flex justify-between border-b border-[#1f2536] py-1 text-sm"
                   >
-                    <span>
-                      {it.qty}× {it.title}
-                    </span>
-                    <span className="text-[#3b82f6]">
-                      Bs {it.priceBs}
-                    </span>
+                    <span>{it.qty}× {it.title}</span>
+                    <span className="text-[#3b82f6]">Bs {it.priceBs}</span>
                   </div>
                 ))}
               </div>
 
               {/* CAMBIO DE ESTADO */}
               <div className="flex flex-col md:flex-row justify-between gap-4">
-                <p className="text-xs text-[#a7b0c6]">
-                  Actualizar estado:
-                </p>
+                <p className="text-xs text-[#a7b0c6]">Actualizar estado:</p>
 
-                {o.estado === "entregada" ? (
+                {(o.estado === "entregada" || o.estado === "cancelada") ? (
                   <p className="text-sm text-[#19d3da] font-semibold">
-                    Pedido ENTREGADO ✅ (no modificable)
+                    Orden {LABEL_ESTADO[o.estado]} — No modificable
                   </p>
                 ) : (
                   <select
@@ -335,6 +304,7 @@ export default function VendedorDashboard() {
                   </select>
                 )}
               </div>
+
             </div>
           ))}
         </div>

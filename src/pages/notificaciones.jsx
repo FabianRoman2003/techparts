@@ -7,6 +7,7 @@ import {
   where,
   onSnapshot,
   updateDoc,
+  deleteDoc,
   doc,
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
@@ -25,7 +26,7 @@ export default function Notificaciones() {
 
     const unsub = onSnapshot(q, (snap) => {
       const lista = snap.docs
-        .map((d) => d.data())
+        .map((d) => ({ id: d.id, ...d.data() }))
         .sort((a, b) => b.creado_en.seconds - a.creado_en.seconds);
 
       setNotis(lista);
@@ -40,6 +41,10 @@ export default function Notificaciones() {
     });
   }
 
+  async function eliminarNoti(id) {
+    await deleteDoc(doc(db, "notificaciones", id));
+  }
+
   async function marcarTodas() {
     for (const n of notis) {
       if (!n.leido) {
@@ -47,6 +52,12 @@ export default function Notificaciones() {
           leido: true,
         });
       }
+    }
+  }
+
+  async function eliminarTodas() {
+    for (const n of notis) {
+      await deleteDoc(doc(db, "notificaciones", n.id));
     }
   }
 
@@ -61,17 +72,24 @@ export default function Notificaciones() {
   return (
     <main className="container py-10 text-[#e6ecff] space-y-6">
 
-      <h1 className="text-3xl font-bold text-[#3b82f6]">
-        Notificaciones
-      </h1>
+      <h1 className="text-3xl font-bold text-[#3b82f6]">Notificaciones</h1>
 
       {notis.length > 0 && (
-        <button
-          onClick={marcarTodas}
-          className="bg-[#3b82f6] hover:bg-[#2563eb] text-white px-4 py-2 rounded-lg text-sm"
-        >
-          Marcar todas como leídas
-        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={marcarTodas}
+            className="bg-[#3b82f6] hover:bg-[#2563eb] text-white px-4 py-2 rounded-lg text-sm"
+          >
+            Marcar todas como leídas
+          </button>
+
+          <button
+            onClick={eliminarTodas}
+            className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm"
+          >
+            Eliminar todas
+          </button>
+        </div>
       )}
 
       {notis.length === 0 ? (
@@ -86,14 +104,24 @@ export default function Notificaciones() {
               <div className="flex justify-between items-center">
                 <h3 className="font-semibold text-[#19d3da]">{n.titulo}</h3>
 
-                {!n.leido && (
+                <div className="flex gap-2">
+                  {!n.leido && (
+                    <button
+                      onClick={() => marcarLeido(n.id)}
+                      className="bg-[#19d3da] text-black px-2 py-1 rounded text-xs"
+                    >
+                      Marcar como leído
+                    </button>
+                  )}
+
+                  {/* 🔥 botón eliminar individual */}
                   <button
-                    onClick={() => marcarLeido(n.id)}
-                    className="bg-[#19d3da] text-black px-2 py-1 rounded text-xs"
+                    onClick={() => eliminarNoti(n.id)}
+                    className="bg-red-500/80 text-white px-2 py-1 rounded text-xs hover:bg-red-600"
                   >
-                    Marcar como leído
+                    Eliminar
                   </button>
-                )}
+                </div>
               </div>
 
               <p className="text-sm text-[#e6ecff]">{n.mensaje}</p>

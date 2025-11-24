@@ -14,9 +14,18 @@ const TC = 9.9;
 
 export default function VendedorProductos() {
   const [productos, setProductos] = useState([]);
-  const [categorias, setCategorias] = useState([]); // ⭐ DINÁMICAS
+  const [categorias, setCategorias] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
+
+  // ⭐ FILTROS
+  const [filtro, setFiltro] = useState({
+    busqueda: "",
+    categoria: "todas",
+    marca: "",
+    minUsd: "",
+    maxUsd: "",
+  });
 
   const [form, setForm] = useState({
     titulo: "",
@@ -49,7 +58,7 @@ export default function VendedorProductos() {
     }
   }
 
-  // ================== CARGAR CATEGORÍAS ⭐ ==================
+  // ================== CARGAR CATEGORÍAS ==================
   async function cargarCategorias() {
     try {
       const snap = await getDocs(collection(db, "categorias"));
@@ -64,10 +73,9 @@ export default function VendedorProductos() {
     }
   }
 
-  // ================== INIT ==================
   useEffect(() => {
     cargarProductos();
-    cargarCategorias(); // ⭐ necesario
+    cargarCategorias();
   }, []);
 
   // ================== FORM HANDLERS ==================
@@ -126,8 +134,7 @@ export default function VendedorProductos() {
 
     try {
       if (editId) {
-        const ref = doc(db, "productos", editId);
-        await updateDoc(ref, payload);
+        await updateDoc(doc(db, "productos", editId), payload);
       } else {
         await addDoc(collection(db, "productos"), payload);
       }
@@ -170,11 +177,117 @@ export default function VendedorProductos() {
     }
   }
 
+  // ================== FILTRAR ==================
+  const filtrados = productos.filter((p) => {
+    // búsqueda por título o marca
+    if (
+      filtro.busqueda &&
+      !p.titulo.toLowerCase().includes(filtro.busqueda.toLowerCase()) &&
+      !p.marca.toLowerCase().includes(filtro.busqueda.toLowerCase())
+    )
+      return false;
+
+    if (filtro.categoria !== "todas" && p.categoria_id !== filtro.categoria)
+      return false;
+
+    if (
+      filtro.marca &&
+      !p.marca.toLowerCase().includes(filtro.marca.toLowerCase())
+    )
+      return false;
+
+    if (filtro.minUsd && p.precioUsd < Number(filtro.minUsd)) return false;
+    if (filtro.maxUsd && p.precioUsd > Number(filtro.maxUsd)) return false;
+
+    return true;
+  });
+
   return (
     <main className="container py-10 space-y-10 text-[#e6ecff]">
       <h1 className="text-3xl font-bold text-[#19d3da] text-center">
         Gestión de productos (Vendedor)
       </h1>
+
+      {/* ======================== FILTROS ======================== */}
+      <section className="glass soft-shadow p-6 rounded-2xl bg-[#121622] space-y-4">
+        <h2 className="text-xl font-semibold">Filtros</h2>
+
+        <div className="grid gap-4 md:grid-cols-4">
+
+          {/* BUSQUEDA */}
+          <div>
+            <label className="text-sm text-[#a7b0c6]">Buscar</label>
+            <input
+              type="text"
+              value={filtro.busqueda}
+              onChange={(e) =>
+                setFiltro({ ...filtro, busqueda: e.target.value })
+              }
+              placeholder="RTX, Ryzen, Kingston..."
+              className="bg-[#151a2b] text-[#e6ecff] mt-1 px-3 py-2 rounded-lg w-full"
+            />
+          </div>
+
+          {/* CATEGORIA */}
+          <div>
+            <label className="text-sm text-[#a7b0c6]">Categoría</label>
+            <select
+              value={filtro.categoria}
+              onChange={(e) =>
+                setFiltro({ ...filtro, categoria: e.target.value })
+              }
+              className="bg-[#151a2b] text-[#e6ecff] mt-1 px-3 py-2 rounded-lg w-full"
+            >
+              <option value="todas">Todas</option>
+              {categorias.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* MARCA */}
+          <div>
+            <label className="text-sm text-[#a7b0c6]">Marca</label>
+            <input
+              type="text"
+              value={filtro.marca}
+              onChange={(e) =>
+                setFiltro({ ...filtro, marca: e.target.value })
+              }
+              placeholder="NVIDIA, AMD, Corsair..."
+              className="bg-[#151a2b] text-[#e6ecff] mt-1 px-3 py-2 rounded-lg w-full"
+            />
+          </div>
+
+          {/* RANGO PRECIO USD */}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-sm text-[#a7b0c6]">Min USD</label>
+              <input
+                type="number"
+                value={filtro.minUsd}
+                onChange={(e) =>
+                  setFiltro({ ...filtro, minUsd: e.target.value })
+                }
+                className="bg-[#151a2b] text-[#e6ecff] mt-1 px-3 py-2 rounded-lg w-full"
+              />
+            </div>
+            <div>
+              <label className="text-sm text-[#a7b0c6]">Max USD</label>
+              <input
+                type="number"
+                value={filtro.maxUsd}
+                onChange={(e) =>
+                  setFiltro({ ...filtro, maxUsd: e.target.value })
+                }
+                className="bg-[#151a2b] text-[#e6ecff] mt-1 px-3 py-2 rounded-lg w-full"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
 
       {error && (
         <div className="glass soft-shadow border border-red-500/40 text-red-300 px-4 py-3 rounded-xl text-sm">
@@ -238,28 +351,22 @@ export default function VendedorProductos() {
             />
           </div>
 
-          {/* CATEGORIAS DINÁMICAS ⭐ */}
+          {/* CATEGORIAS */}
           <div>
             <label className="text-sm text-[#a7b0c6]">Categoría</label>
 
-            {categorias.length === 0 ? (
-              <p className="text-xs text-[#a7b0c6] mt-1">
-                No hay categorías registradas.
-              </p>
-            ) : (
-              <select
-                name="categoria_id"
-                value={form.categoria_id}
-                onChange={handleChange}
-                className="bg-[#151a2b] text-[#e6ecff] w-full mt-1 px-3 py-2 rounded-lg"
-              >
-                {categorias.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.nombre}
-                  </option>
-                ))}
-              </select>
-            )}
+            <select
+              name="categoria_id"
+              value={form.categoria_id}
+              onChange={handleChange}
+              className="bg-[#151a2b] text-[#e6ecff] w-full mt-1 px-3 py-2 rounded-lg"
+            >
+              {categorias.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.nombre}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* MARCA */}
@@ -308,7 +415,7 @@ export default function VendedorProductos() {
         </form>
       </section>
 
-      {/* LISTA */}
+      {/* ======================== LISTA ======================== */}
       <section className="glass soft-shadow p-6 rounded-2xl bg-[#121622]">
         <h2 className="text-xl font-semibold mb-4">
           Lista de productos
@@ -316,8 +423,8 @@ export default function VendedorProductos() {
 
         {cargando ? (
           <p className="text-[#a7b0c6]">Cargando productos...</p>
-        ) : productos.length === 0 ? (
-          <p className="text-[#a7b0c6]">No hay productos.</p>
+        ) : filtrados.length === 0 ? (
+          <p className="text-[#a7b0c6]">No se encontraron productos.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
@@ -333,7 +440,7 @@ export default function VendedorProductos() {
               </thead>
 
               <tbody>
-                {productos.map((p) => (
+                {filtrados.map((p) => (
                   <tr
                     key={p.id}
                     className="border-b border-[#151a2b] hover:bg-[#151a2b]"

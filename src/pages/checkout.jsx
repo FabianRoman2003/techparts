@@ -18,6 +18,7 @@ export default function Checkout() {
   });
 
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -26,24 +27,25 @@ export default function Checkout() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    setErrorMsg("");
 
     if (cart.length === 0) {
-      alert("Tu carrito está vacío.");
+      setErrorMsg("⚠️ Tu carrito está vacío.");
       return;
     }
 
     if (!form.pago) {
-      alert("Selecciona un método de pago.");
+      setErrorMsg("⚠️ Selecciona un método de pago.");
       return;
     }
 
     if (form.entrega === "domicilio") {
       if (!form.direccion.trim()) {
-        alert("Ingresa tu dirección en Cochabamba.");
+        setErrorMsg("⚠️ Ingresa tu dirección en Cochabamba.");
         return;
       }
       if (!form.telefono.trim()) {
-        alert("Ingresa un teléfono de contacto.");
+        setErrorMsg("⚠️ Ingresa un teléfono de contacto.");
         return;
       }
     }
@@ -51,7 +53,8 @@ export default function Checkout() {
     setLoading(true);
 
     try {
-      const id = await createOrder({
+      // 🔥 LLAMADA A createOrder (YA NO ROMPE)
+      const res = await createOrder({
         user,
         cart,
         totalBs,
@@ -63,14 +66,20 @@ export default function Checkout() {
         telefono: form.telefono,
       });
 
-      clearCart();
+      // ❗ SI createOrder devolvió error
+      if (res.error) {
+        setErrorMsg("⚠️ " + res.error);
+        setLoading(false);
+        return;
+      }
 
-      // 🔥🔥 REDIRECCIÓN AL COMPROBANTE 🔥🔥
-      navigate(`/comprobante/${id}`);
+      // 🔥 SI TODO OK → navegar con el ID REAL
+      clearCart();
+      navigate(`/comprobante/${res.id}`);
 
     } catch (err) {
-      console.error("❌ Error creando orden:", err);
-      alert("No se pudo procesar la orden.");
+      console.error("❌ Error inesperado:", err);
+      setErrorMsg("⚠️ Ocurrió un error inesperado. Inténtalo de nuevo.");
     } finally {
       setLoading(false);
     }
@@ -82,7 +91,14 @@ export default function Checkout() {
       <h1 className="text-3xl font-bold text-[#3b82f6] mb-3">Finalizar compra</h1>
       <p className="text-[#a7b0c6]">Completa los datos para confirmar tu pedido.</p>
 
-      {/* DATOS DE ENTREGA */}
+      {/* 🔥 MENSAJE DE ERROR BONITO */}
+      {errorMsg && (
+        <div className="bg-red-500/20 border border-red-500 text-red-300 p-3 rounded-lg text-sm">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* METODO DE ENTREGA */}
       <section className="bg-[#121622] border border-[#1f2536] p-6 rounded-2xl soft-shadow">
         <h2 className="text-xl font-semibold mb-4 text-[#19d3da]">Método de entrega</h2>
 
@@ -95,7 +111,7 @@ export default function Checkout() {
             onChange={handleChange}
           />
           <span>
-            <strong>Recojo en tienda</strong> — Pago en efectivo o QR al recoger.  
+            <strong>Recojo en tienda</strong> — Pago en efectivo o QR al recoger.
             <br />Garantía oficial de 1 año.
           </span>
         </label>
@@ -109,8 +125,8 @@ export default function Checkout() {
             onChange={handleChange}
           />
           <span>
-            <strong>Envío a domicilio (solo Cochabamba)</strong> — Pago en efectivo o QR al recibir.  
-            <br />El cliente puede <strong>probar el producto en su puerta</strong> antes de confirmar la entrega.
+            <strong>Envío a domicilio (Cochabamba)</strong> — Pago al recibir.
+            <br />Puedes <strong>probar el producto</strong> antes de pagarlo.
           </span>
         </label>
 
@@ -118,7 +134,7 @@ export default function Checkout() {
           <div className="mt-5 grid gap-4">
             <input
               name="direccion"
-              placeholder="Dirección completa (solo Cochabamba)"
+              placeholder="Dirección completa"
               value={form.direccion}
               onChange={handleChange}
               className="bg-[#151a2b] px-4 py-2 rounded-lg text-sm"
@@ -126,7 +142,7 @@ export default function Checkout() {
 
             <input
               name="referencia"
-              placeholder="Punto de referencia (opcional)"
+              placeholder="Referencia (opcional)"
               value={form.referencia}
               onChange={handleChange}
               className="bg-[#151a2b] px-4 py-2 rounded-lg text-sm"
@@ -134,7 +150,7 @@ export default function Checkout() {
 
             <input
               name="telefono"
-              placeholder="Teléfono de contacto"
+              placeholder="Teléfono"
               value={form.telefono}
               onChange={handleChange}
               className="bg-[#151a2b] px-4 py-2 rounded-lg text-sm"
@@ -159,6 +175,7 @@ export default function Checkout() {
               />
               Efectivo en tienda
             </label>
+
             <label className="flex gap-3">
               <input
                 type="radio"
@@ -184,6 +201,7 @@ export default function Checkout() {
               />
               Efectivo al recibir
             </label>
+
             <label className="flex gap-3">
               <input
                 type="radio"
@@ -192,7 +210,7 @@ export default function Checkout() {
                 checked={form.pago === "qr"}
                 onChange={handleChange}
               />
-              QR al recibir (no se cobra antes del envío)
+              QR al recibir
             </label>
           </>
         )}

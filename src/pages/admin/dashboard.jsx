@@ -19,19 +19,27 @@ export default function AdminDashboard() {
   useEffect(() => {
     async function cargarDatos() {
       try {
-        // 🟦 ORDENES
+        // ORDENES
         const snapOrdenes = await getDocs(collection(db, "ordenes"));
         const listaOrdenes = snapOrdenes.docs.map((d) => d.data());
 
-        const ventasBs = listaOrdenes.reduce((acc, o) => acc + (o.totalBs || 0), 0);
-        const ventasUsd = listaOrdenes.reduce((acc, o) => acc + (o.totalUsd || 0), 0);
-        const pendientes = listaOrdenes.filter((o) => o.estado === "pendiente").length;
+        const ventasBs = listaOrdenes.reduce(
+          (acc, o) => acc + (o.totalBs || 0),
+          0
+        );
+        const ventasUsd = listaOrdenes.reduce(
+          (acc, o) => acc + (o.totalUsd || 0),
+          0
+        );
+        const pendientes = listaOrdenes.filter(
+          (o) => o.estado === "pendiente"
+        ).length;
 
-        // 🟩 PRODUCTOS
+        // PRODUCTOS
         const snapProd = await getDocs(collection(db, "productos"));
         const listaProd = snapProd.docs.map((d) => d.data());
 
-        // 🟦 USUARIOS
+        // USUARIOS
         const snapUsers = await getDocs(collection(db, "usuarios"));
 
         setStats({
@@ -42,7 +50,6 @@ export default function AdminDashboard() {
           usuarios: snapUsers.size,
           pendientes,
         });
-
       } catch (error) {
         console.error("❌ Error cargando dashboard:", error);
       } finally {
@@ -62,106 +69,107 @@ export default function AdminDashboard() {
   }
 
   return (
-    <main className="container py-10 space-y-10 text-[#e6ecff]">
+    <main className="container py-10 space-y-12 text-[#e6ecff]">
+      {/* TITULO */}
+      <header className="space-y-2">
+        <h1 className="text-4xl font-extrabold text-[#3b82f6] drop-shadow-lg">
+          Panel Administrativo
+        </h1>
+        <p className="text-sm text-[#a7b0c6]">
+          Control general del sistema — estadísticas en tiempo real.
+        </p>
+      </header>
 
-      <h1 className="text-3xl font-bold text-[#3b82f6]">
-        Dashboard Administrativo
-      </h1>
-      <p className="text-sm text-[#a7b0c6]">
-        Bienvenido al panel de gestión profesional de TechParts.
-      </p>
-
-      {/* 🔷 CARDS */}
+      {/* CARDS */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-
-        <Card
+        <StatCard
+          icon="📦"
           title="Órdenes registradas"
           value={stats.ordenes}
           color="#3b82f6"
         />
-
-        <Card
+        <StatCard
+          icon="⏳"
           title="Órdenes pendientes"
           value={stats.pendientes}
           color="#7c5cff"
         />
-
-        <Card
+        <StatCard
+          icon="💰"
           title="Ventas totales (Bs)"
           value={`Bs ${stats.ventasBs}`}
           color="#19d3da"
         />
-
-        <Card
+        <StatCard
+          icon="💵"
           title="Ventas totales (USD)"
           value={`$ ${stats.ventasUsd}`}
           color="#34d399"
         />
-
-        <Card
+        <StatCard
+          icon="🛒"
           title="Productos publicados"
           value={stats.productos}
           color="#fb923c"
         />
-
-        <Card
+        <StatCard
+          icon="👤"
           title="Usuarios registrados"
           value={stats.usuarios}
           color="#ef4444"
         />
-
       </section>
 
-      {/* 🔶 ACCESOS RÁPIDOS */}
-      <section>
-        <h2 className="text-xl font-semibold mb-4">Accesos rápidos</h2>
+      {/* ACCESOS RÁPIDOS */}
+      <section className="space-y-4">
+        <h2 className="text-2xl font-bold">Accesos rápidos</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-
-          <QuickLink to="/admin/ordenes" label="Gestionar órdenes" />
-          <QuickLink to="/admin/productos" label="Gestionar productos" />
-          <QuickLink to="/admin/usuarios" label="Gestionar usuarios" />
-          <QuickLink to="/admin/categorias" label="Gestionar categorías" />
-
+          <QuickLink to="/admin/ordenes" label="Gestionar órdenes" icon="📝" />
+          <QuickLink
+            to="/admin/productos"
+            label="Gestionar productos"
+            icon="🧩"
+          />
+          <QuickLink
+            to="/admin/usuarios"
+            label="Gestionar usuarios"
+            icon="👥"
+          />
+          <QuickLink
+            to="/admin/categorias"
+            label="Categorías de productos"
+            icon="📁"
+          />
         </div>
       </section>
-
-      {/* 📊 GRÁFICOS SIMPLES (SIN LIBRERÍAS) */}
-      <section className="glass soft-shadow p-6 rounded-2xl">
-        <h2 className="text-xl font-semibold mb-4">Actividad general</h2>
-
-        <p className="text-[#a7b0c6] text-sm">
-          *Aquí luego podremos agregar gráficos reales de ventas y actividad usando Recharts.*
-        </p>
-
-        <div className="mt-4 h-40 bg-[#151a2b] rounded-lg flex items-center justify-center text-[#3b82f6]">
-          📊 Gráfica de ventas (próximamente)
-        </div>
-      </section>
-
     </main>
   );
 }
 
-/* 🔵 CARD COMPONENT */
-function Card({ title, value, color }) {
+/* CARD */
+function StatCard({ title, value, icon, color }) {
   return (
-    <div className="glass soft-shadow p-5 rounded-2xl">
+    <div className="glass soft-shadow p-5 rounded-2xl hover:-translate-y-1 transition-all">
+      <div className="text-4xl mb-3" style={{ color }}>
+        {icon}
+      </div>
       <p className="text-sm text-[#a7b0c6]">{title}</p>
-      <h3 className="text-3xl font-bold mt-2" style={{ color }}>
+      <h3 className="text-3xl font-bold mt-1" style={{ color }}>
         {value}
       </h3>
     </div>
   );
 }
 
-/* 🟡 ACCESO RÁPIDO COMPONENT */
-function QuickLink({ to, label }) {
+/* LINK */
+function QuickLink({ to, label, icon }) {
   return (
     <Link
       to={to}
-      className="glass soft-shadow p-4 rounded-xl flex items-center justify-center hover:bg-[#1a2238] transition"
+      className="glass soft-shadow p-4 rounded-xl flex flex-col items-center gap-1 hover:bg-[#1a2238] transition-all text-center"
     >
+      <span className="text-3xl">{icon}</span>
       <p className="font-semibold text-[#e6ecff]">{label}</p>
     </Link>
   );

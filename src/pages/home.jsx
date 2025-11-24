@@ -1,4 +1,3 @@
-// src/pages/home.jsx
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
@@ -19,8 +18,7 @@ export default function Home() {
           ...d.data(),
         }));
 
-        // Los 4 primeros como destacados
-        setDestacados(lista.slice(0, 4));
+        setDestacados(lista.slice(0, 4)); // primeros 4
       } catch (err) {
         console.error("Error cargando destacados:", err);
       }
@@ -29,73 +27,81 @@ export default function Home() {
   }, []);
 
   return (
-    <main className="space-y-20 pb-20">
+    <main className="space-y-24 pb-20">
 
-      {/* ========================= HERO ========================= */}
-      <section className="relative w-full h-[75vh] flex items-center justify-center overflow-hidden">
+      {/* =======================================================
+          HERO PROFESIONAL
+      ======================================================== */}
+      <section className="relative w-full h-[78vh] flex items-center justify-center overflow-hidden rounded-b-[40px] soft-shadow">
         <img
-          src="https://www.notebookcheck.biz/fileadmin/Notebooks/News/_nc3/Nvidia_GeForce_RTX_4090_Founders_Edition_review.jpg"
-          className="absolute inset-0 w-full h-full object-cover opacity-30"
+          src="https://i.pinimg.com/736x/ab/58/6f/ab586f92ec2c47c9ec35074124457bda.jpg"
+          className="absolute inset-0 w-full h-full object-cover opacity-25"
         />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/20 to-[#0b0d12] opacity-80"></div>
 
         <div className="relative text-center max-w-3xl px-6">
-          <h1 className="text-4xl md:text-6xl font-extrabold text-[#e6ecff] drop-shadow-lg">
-            Rendimiento de otro planeta 🚀
+          <h1 className="text-5xl md:text-7xl font-extrabold text-[#e6ecff] drop-shadow-lg leading-tight">
+            Hardware de Alto Rendimiento
           </h1>
-          <p className="text-[#a7b0c6] mt-4 text-lg">
-            La mejor tienda gamer de Bolivia — Hardware original, garantía 1 año,
-            envíos y soporte técnico real.
+
+          <p className="text-[#a7b0c6] mt-5 text-lg max-w-2xl mx-auto">
+            Componentes originales con garantía real. Ensamblados de calidad y
+            soporte técnico profesional. Tu PC gamer empieza aquí.
           </p>
 
           <Link
             to="/catalogo"
-            className="inline-block mt-6 px-8 py-3 bg-[#3b82f6] hover:bg-[#2563eb] text-white rounded-2xl shadow-lg text-lg glow"
+            className="inline-block mt-8 px-10 py-3 bg-[#3b82f6] hover:bg-[#2563eb] text-white rounded-2xl text-xl glow transition-all"
           >
             Explorar catálogo
           </Link>
 
-          <p className="mt-4 text-sm text-[#19d3da]">
+          <p className="mt-5 text-sm text-[#19d3da]">
             Tipo de Cambio: <b>1 USD = Bs {TC}</b>
           </p>
         </div>
       </section>
 
-      {/* ========================= BENEFICIOS ========================= */}
+      {/* =======================================================
+          BENEFICIOS
+      ======================================================== */}
       <section className="container grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
         {[
           {
             icon: "🚚",
-            title: "Envíos a todo Bolivia",
-            desc: "Entrega rápida y segura.",
+            title: "Envíos a todo el país",
+            desc: "Rápido, seguro y garantizado.",
           },
           {
             icon: "🛡️",
-            title: "Garantía de 1 año",
-            desc: "En todos los componentes.",
+            title: "Garantía oficial 1 año",
+            desc: "Apoyo técnico real en Bolivia.",
           },
           {
             icon: "💳",
             title: "Múltiples métodos de pago",
-            desc: "Tarjeta, QR y efectivo.",
+            desc: "QR, tarjeta, transferencia y efectivo.",
           },
           {
-            icon: "⚡",
-            title: "Productos originales",
-            desc: "Nada de usados o refurbished.",
+            icon: "⚙️",
+            title: "Armado profesional",
+            desc: "Tu PC gamer lista y optimizada.",
           },
         ].map((b, i) => (
           <div
             key={i}
-            className="glass soft-shadow p-6 rounded-2xl text-center"
+            className="glass soft-shadow p-6 rounded-2xl text-center hover:-translate-y-1 transition-all"
           >
             <div className="text-4xl mb-2">{b.icon}</div>
-            <h3 className="font-semibold text-[#e6ecff]">{b.title}</h3>
-            <p className="text-sm text-[#a7b0c6]">{b.desc}</p>
+            <h3 className="font-semibold text-[#e6ecff] text-lg">{b.title}</h3>
+            <p className="text-sm text-[#a7b0c6] mt-1">{b.desc}</p>
           </div>
         ))}
       </section>
 
-      {/* ========================= CATEGORÍAS ========================= */}
+      {/* =======================================================
+          CATEGORÍAS
+      ======================================================== */}
       <section className="container space-y-6">
         <h2 className="text-3xl font-bold text-[#e6ecff]">
           Compra por categoría
@@ -103,27 +109,43 @@ export default function Home() {
 
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           {[
-            { id: "gpu", img: "https://i.imgur.com/fLdJw6r.jpeg", name: "GPUs" },
-            { id: "cpu", img: "https://i.imgur.com/TV1n8zm.jpeg", name: "CPUs" },
-            { id: "ram", img: "https://i.imgur.com/AgNnGSI.jpeg", name: "RAM" },
-            { id: "ssd", img: "https://i.imgur.com/NmwzXvJ.jpeg", name: "SSD" },
             {
-              id: "perifericos",
-              img: "https://i.imgur.com/YoIfm0R.jpeg",
-              name: "Periféricos",
+              id: "gpu",
+              name: "Tarjetas De Video",
+              img: "https://e7.pngegg.com/pngimages/139/324/png-clipart-graphics-cards-video-adapters-geforce-micro-star-international-graphics-processing-unit-gddr5-sdram-graphics-card-computer-video-game.png",
+            },
+            {
+              id: "cpu",
+              name: "Procesadores",
+              img: "https://www.tecnologianueva.com.mx/wp-content/uploads/2024/01/Cuales-son-los-mejores-procesadores-para-PC-800x533.jpg",
+            },
+            {
+              id: "ram",
+              name: "Memorias RAM",
+              img: "https://img.freepik.com/vector-premium/chip-memoria-flash-ram-pc-hardware-ilustracion-vectorial_123447-5162.jpg",
+            },
+            {
+              id: "ssd",
+              name: "Discos SSD",
+              img: "https://qloudea.com/blog/wp-content/uploads/2015/02/toshiba_19nm_HG6.jpg",
+            },
+            {
+              id: "audifonos",
+              name: "Audífonos Gamer",
+              img: "https://i.blogs.es/25be06/auricularesjugonesap/1366_2000.jpg",
             },
           ].map((c) => (
             <Link
               key={c.id}
               to={`/catalogo?cat=${c.id}`}
-              className="relative group rounded-2xl overflow-hidden soft-shadow"
+              className="relative group rounded-2xl overflow-hidden soft-shadow hover:-translate-y-1 transition-all"
             >
               <img
                 src={c.img}
                 className="w-full h-32 object-cover opacity-70 group-hover:opacity-100 transition-all"
               />
-              <div className="absolute inset-0 bg-black/40 group-hover:bg-black/20"></div>
-              <p className="absolute inset-0 flex items-center justify-center text-lg font-bold text-white drop-shadow-lg">
+              <div className="absolute inset-0 bg-black/40 group-hover:bg-black/20 transition-all"></div>
+              <p className="absolute inset-0 flex items-center justify-center text-lg font-bold text-white drop-shadow-lg tracking-wide">
                 {c.name}
               </p>
             </Link>
@@ -131,7 +153,9 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ========================= DESTACADOS ========================= */}
+      {/* =======================================================
+          DESTACADOS
+      ======================================================== */}
       <section className="container space-y-6">
         <h2 className="text-3xl font-bold text-[#e6ecff]">
           Productos destacados ⭐
@@ -166,13 +190,6 @@ export default function Home() {
         )}
       </section>
 
-      {/* ========================= FOOTER ========================= */}
-      <footer className="mt-20 border-t border-[#1f2536] pt-10 pb-6 text-center text-[#a7b0c6]">
-        <p>© {new Date().getFullYear()} TechParts Bolivia — Todos los derechos reservados.</p>
-        <p className="text-sm mt-2">
-          Atención al cliente: <span className="text-[#19d3da]">+591 60714312</span>
-        </p>
-      </footer>
     </main>
   );
 }

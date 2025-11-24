@@ -28,7 +28,6 @@ const LABEL_ESTADO = {
   cancelada: "Cancelada",
 };
 
-// Mensajes de notificación según estado
 function buildNotificacionTexto(idCorto, nuevoEstado) {
   switch (nuevoEstado) {
     case "aprobada":
@@ -73,11 +72,10 @@ export default function AdminOrdenes() {
           ...d.data(),
         }));
 
-        // ordenar por fecha real
         lista.sort((a, b) => {
           const fa = a.creado_en?.seconds || 0;
           const fb = b.creado_en?.seconds || 0;
-          return fb - fa; // más nuevas primero
+          return fb - fa;
         });
 
         setOrdenes(lista);
@@ -92,97 +90,99 @@ export default function AdminOrdenes() {
 
   // =================== CAMBIAR ESTADO ===================
   async function cambiarEstado(id, nuevoEstado) {
-    try {
-      const refOrden = doc(db, "ordenes", id);
-      const snap = await getDoc(refOrden);
+    const refOrden = doc(db, "ordenes", id);
+    const snap = await getDoc(refOrden);
 
-      if (!snap.exists()) {
-        console.warn("Orden no encontrada:", id);
-        return;
-      }
+    if (!snap.exists()) return;
 
-      const data = snap.data();
-      const idCorto = id.replace("orden_", "");
+    const data = snap.data();
+    const idCorto = id.replace("orden_", "");
 
-      // 1) SI SE CANCELA → restaurar stock y BORRAR ORDEN
-      if (nuevoEstado === "cancelada") {
-        if (Array.isArray(data.items)) {
-          for (const item of data.items) {
-            if (!item.id || !item.qty) continue;
+    // 🔐 Estados finales: entregada y cancelada NO se pueden cambiar
+    if (data.estado === "entregada" || data.estado === "cancelada") {
+      alert("Esta orden ya está cerrada y no se puede modificar.");
+      return;
+    }
 
-            const refProducto = doc(db, "productos", item.id);
-            const snapProd = await getDoc(refProducto);
+    // ================================
+    // 🔥 CANCELADA → solo cambiar estado y restaurar stock
+    // ================================
+    if (nuevoEstado === "cancelada") {
+      if (Array.isArray(data.items)) {
+        for (const item of data.items) {
+          if (!item.id || !item.qty) continue;
 
-            if (snapProd.exists()) {
-              const p = snapProd.data();
-              await updateDoc(refProducto, {
-                stock: (p.stock || 0) + (item.qty || 0),
-              });
-            }
-          }
-        }
+          const refProducto = doc(db, "productos", item.id);
+          const snapProd = await getDoc(refProducto);
 
-        // Borrar la orden de Firestore
-        await deleteDoc(refOrden);
-
-        // Quitar de la lista en pantalla
-        setOrdenes((prev) => prev.filter((o) => o.id !== id));
-
-        // Notificación al cliente
-        if (data.usuario_uid) {
-          const textos = buildNotificacionTexto(idCorto, "cancelada");
-          if (textos) {
-            await enviarNotificacion({
-              usuario_uid: data.usuario_uid,
-              titulo: textos.titulo,
-              mensaje: textos.mensaje,
-              orden_id: id,
-              estado: "cancelada",
+          if (snapProd.exists()) {
+            const p = snapProd.data();
+            await updateDoc(refProducto, {
+              stock: (p.stock || 0) + item.qty,
             });
           }
         }
-
-        return;
       }
 
-      // 2) CUALQUIER OTRO ESTADO (pendiente, aprobada, en_camino, entregada)
-      await updateDoc(refOrden, { estado: nuevoEstado });
+      await updateDoc(refOrden, { estado: "cancelada" });
 
       setOrdenes((prev) =>
-        prev.map((o) =>
-          o.id === id ? { ...o, estado: nuevoEstado } : o
-        )
+        prev.map((o) => (o.id === id ? { ...o, estado: "cancelada" } : o))
       );
 
-      // Notificación al cliente
-      if (data.usuario_uid) {
-        const textos = buildNotificacionTexto(idCorto, nuevoEstado);
-        if (textos) {
-          await enviarNotificacion({
-            usuario_uid: data.usuario_uid,
-            titulo: textos.titulo,
-            mensaje: textos.mensaje,
-            orden_id: id,
-            estado: nuevoEstado,
-          });
-        }
+      const textos = buildNotificacionTexto(idCorto, "cancelada");
+      if (data.usuario_uid && textos) {
+        await enviarNotificacion({
+          usuario_uid: data.usuario_uid,
+          titulo: textos.titulo,
+          mensaje: textos.mensaje,
+          orden_id: id,
+          estado: "cancelada",
+        });
       }
-    } catch (err) {
-      console.error("❌ Error actualizando estado:", err);
-      alert("No se pudo actualizar el estado.");
+
+      return;
     }
+
+    // ================================
+    // 🔵 OTROS ESTADOS
+    // ================================
+    await updateDoc(refOrden, { estado: nuevoEstado });
+
+    setOrdenes((prev) =>
+      prev.map((o) =>
+        o.id === id ? { ...o, estado: nuevoEstado } : o
+      )
+    );
+
+    const textos = buildNotificacionTexto(idCorto, nuevoEstado);
+    if (data.usuario_uid && textos) {
+      await enviarNotificacion({
+        usuario_uid: data.usuario_uid,
+        titulo: textos.titulo,
+        mensaje: textos.mensaje,
+        orden_id: id,
+        estado: nuevoEstado,
+      });
+    }
+  }
+
+  // =================== ELIMINAR ORDEN ===================
+  async function eliminarOrden(id) {
+    if (!confirm("¿Eliminar esta orden permanentemente?")) return;
+
+    await deleteDoc(doc(db, "ordenes", id));
+    setOrdenes((prev) => prev.filter((o) => o.id !== id));
   }
 
   // =================== FILTROS ===================
   const ordenesFiltradas = ordenes
-    .filter((o) => {
-      if (filtroEstado === "todos") return true;
-      return o.estado === filtroEstado;
-    })
+    .filter((o) =>
+      filtroEstado === "todos" ? true : o.estado === filtroEstado
+    )
     .filter((o) => {
       if (!busqueda.trim()) return true;
       const t = busqueda.toLowerCase();
-
       return (
         o.email?.toLowerCase().includes(t) ||
         o.id.toLowerCase().includes(t)
@@ -194,7 +194,7 @@ export default function AdminOrdenes() {
   return (
     <main className="container py-10 text-[#e6ecff] space-y-6">
 
-      {/* ====== HEADER ====== */}
+      {/* HEADER */}
       <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-[#3b82f6]">Gestión de Órdenes</h1>
@@ -204,9 +204,7 @@ export default function AdminOrdenes() {
         </div>
 
         <div className="flex flex-col items-stretch md:items-end gap-2">
-          <label className="text-xs text-[#a7b0c6]">
-            Buscar por correo o ID
-          </label>
+          <label className="text-xs text-[#a7b0c6]">Buscar por correo o ID</label>
           <input
             type="text"
             value={busqueda}
@@ -217,7 +215,7 @@ export default function AdminOrdenes() {
         </div>
       </header>
 
-      {/* ====== FILTROS ====== */}
+      {/* FILTROS */}
       <section className="bg-[#121622] border border-[#1f2536] rounded-2xl p-4 flex flex-wrap gap-2 text-sm">
         <button
           onClick={() => setFiltroEstado("todos")}
@@ -233,9 +231,7 @@ export default function AdminOrdenes() {
             key={est}
             onClick={() => setFiltroEstado(est)}
             className={`px-4 py-2 rounded-lg ${
-              filtroEstado === est
-                ? "bg-[#3b82f6] text-white"
-                : "bg-[#151a2b]"
+              filtroEstado === est ? "bg-[#3b82f6] text-white" : "bg-[#151a2b]"
             }`}
           >
             {LABEL_ESTADO[est]}
@@ -243,17 +239,14 @@ export default function AdminOrdenes() {
         ))}
       </section>
 
-      {/* ====== LISTA DE ÓRDENES ====== */}
+      {/* LISTA */}
       {ordenesFiltradas.length === 0 ? (
         <p className="text-[#a7b0c6]">No hay órdenes con estos filtros.</p>
       ) : (
         <div className="space-y-6">
           {ordenesFiltradas.map((o) => (
-            <div
-              key={o.id}
-              className="bg-[#121622] border border-[#151a2b] p-6 rounded-xl soft-shadow"
-            >
-              {/* ENCABEZADO */}
+            <div key={o.id} className="bg-[#121622] border border-[#151a2b] p-6 rounded-xl soft-shadow">
+
               <div className="flex flex-col md:flex-row justify-between mb-4">
                 <div>
                   <p className="font-bold text-xl">
@@ -266,85 +259,65 @@ export default function AdminOrdenes() {
 
                 <div className="text-right">
                   <p className="text-[#19d3da] font-bold text-xl">Bs {o.totalBs}</p>
-                  <p className="text-xs text-[#a7b0c6]">
-                    (${o.totalUsd} USD)
-                  </p>
+                  <p className="text-xs text-[#a7b0c6]">(${o.totalUsd} USD)</p>
                 </div>
               </div>
 
-              {/* ENTREGA / PAGO */}
               <div className="grid grid-cols-1 md:grid-cols-3 text-sm gap-2 mb-4">
                 <p>Entrega: {o.entrega || "No especificado"}</p>
-                <p>
-                  Pago:{" "}
-                  <span className="uppercase">
-                    {o.metodoPago || o.pago || "No especificado"}
-                  </span>
-                </p>
-                <p>
-                  Estado:
-                  <span className="ml-2 px-2 py-1 rounded bg-[#151a2b]">
-                    {LABEL_ESTADO[o.estado] || o.estado}
-                  </span>
-                </p>
+                <p>Pago: <span className="uppercase">{o.metodoPago}</span></p>
+                <p>Estado: <span className="ml-2 px-2 py-1 rounded bg-[#151a2b]">{LABEL_ESTADO[o.estado]}</span></p>
               </div>
 
-              {/* DIRECCIÓN + REFERENCIA + TELÉFONO */}
               <div className="text-sm mb-4 space-y-1">
-                <p>
-                  Dirección:{" "}
-                  <span className="text-[#e6ecff]">
-                    {o.direccion || "No proporcionada"}
-                  </span>
-                </p>
-                <p>
-                  Referencia:{" "}
-                  <span className="text-[#e6ecff]">
-                    {o.referencia || "No proporcionada"}
-                  </span>
-                </p>
-                <p>
-                  Teléfono:{" "}
-                  <span className="text-[#e6ecff]">
-                    {o.telefono || "No registrado"}
-                  </span>
-                </p>
+                <p>Dirección: <span className="text-[#e6ecff]">{o.direccion || "No proporcionada"}</span></p>
+                <p>Referencia: <span className="text-[#e6ecff]">{o.referencia || "No proporcionada"}</span></p>
+                <p>Teléfono: <span className="text-[#e6ecff]">{o.telefono || "No registrado"}</span></p>
               </div>
 
-              {/* ITEMS */}
               <div className="bg-[#151a2b] rounded-xl p-4 mb-4">
                 <p className="font-semibold mb-2">Productos:</p>
                 {o.items?.map((it, i) => (
-                  <div
-                    key={i}
-                    className="flex justify-between border-b border-[#1f2536] py-1 text-sm"
-                  >
-                    <span>
-                      {it.qty}× {it.title}
-                    </span>
+                  <div key={i} className="flex justify-between border-b border-[#1f2536] py-1 text-sm">
+                    <span>{it.qty}× {it.title}</span>
                     <span className="text-[#3b82f6]">Bs {it.priceBs}</span>
                   </div>
                 ))}
               </div>
 
-              {/* CAMBIO DE ESTADO */}
+              {/* BLOQUE FINAL */}
               <div className="flex flex-col md:flex-row justify-between gap-4">
-                <p className="text-xs text-[#a7b0c6]">
-                  Cambiar estado de la orden:
-                </p>
 
-                <select
-                  value={o.estado}
-                  onChange={(e) => cambiarEstado(o.id, e.target.value)}
-                  className="bg-[#151a2b] rounded-lg px-3 py-2 border border-[#1f2536]"
-                >
-                  {ESTADOS.map((est) => (
-                    <option key={est} value={est}>
-                      {LABEL_ESTADO[est]}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex flex-col gap-1">
+                  <p className="text-xs text-[#a7b0c6]">Cambiar estado:</p>
+
+                  <select
+                    value={o.estado}
+                    disabled={o.estado === "entregada" || o.estado === "cancelada"}
+                    onChange={(e) => cambiarEstado(o.id, e.target.value)}
+                    className={`bg-[#151a2b] rounded-lg px-3 py-2 border border-[#1f2536]
+                      ${(o.estado === "entregada" || o.estado === "cancelada") ? "opacity-50 cursor-not-allowed" : ""}
+                    `}
+                  >
+                    {ESTADOS.map((est) => (
+                      <option key={est} value={est}>
+                        {LABEL_ESTADO[est]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {(o.estado === "entregada" || o.estado === "cancelada") && (
+                  <button
+                    onClick={() => eliminarOrden(o.id)}
+                    className="bg-red-600 hover:bg-red-700 px-5 py-2 rounded-lg text-white font-semibold"
+                  >
+                    Eliminar orden
+                  </button>
+                )}
+
               </div>
+
             </div>
           ))}
         </div>
